@@ -1,6 +1,7 @@
 """
  Working directly with reference functions to create custom or trimmed databases. Also tests G3 intereaction
 """
+
 import glob
 import io
 import os
@@ -50,11 +51,24 @@ def test_yaml(tmp_path_factory: pytest.TempPathFactory, fixture_setup: SadieFixt
     assert deduped.get_names() == {"clk"}  # still loads, just deduped
 
 
+def test_generated_reference_is_in_memory_without_output_path(tmp_path, monkeypatch):
+    from sadie.reference.generate import generate_reference_yaml
+
+    monkeypatch.chdir(tmp_path)
+    curated = Path(YamlRef().ref_path).read_bytes()
+    Path("reference.yml").write_bytes(curated)
+    config = generate_reference_yaml()
+    assert Path("reference.yml").read_bytes() == curated
+    assert not Path("reference_auto.yml").exists()
+    assert list(config["human"]) == ["ogrdb", "vdjbase", "imgt"]
+
+
 @pytest.mark.parametrize("species", ["human", "mouse", "macaque"])
 def test_yaml_ogrdb_matches_provider(species: str) -> None:
     from sadie.reference.generate import _get_all_alleles_for_provider
 
-    listed = yaml.safe_load(Path(YamlRef().ref_path).read_text())[species]["ogrdb"][species]
+    auto_path = Path(YamlRef().ref_path).with_name("reference_auto.yml")
+    listed = yaml.safe_load(auto_path.read_text())[species]["ogrdb"][species]
     assert sorted(listed) == _get_all_alleles_for_provider("ogrdb", species)
 
 
@@ -145,9 +159,10 @@ def test_make_from_empty(tmp_path_factory: pytest.TempPathFactory) -> None:
     tmpdir = tmp_path_factory.mktemp("test_creation_from_empty_reference")
     ref_class = References()
     output = ref_class.make_airr_database(tmpdir)
-    assert sorted([i.name for i in output.glob("*")]) == sorted(
-        [".references_dataframe.csv.gz", ".allele_name_mapping.json", "aux_db", "Ig"]
-    )
+    assert sorted([i.name for i in output.glob("*")]) == sorted([".references_dataframe.csv.gz", "aux_db", "Ig"])
+    partial = "IGHV6S2*01"
+    assert f">{partial}\n" in (output / "Ig/blastdb/mouse/mouse_V.fasta").read_text()
+    assert partial not in (output / "Ig/internal_data/mouse/mouse.ndm.imgt").read_text()
     # igblastn opens {name}_D for every query, so D-less names (camel, cat, goat) need one too
     assert [d.name for d in output.glob("Ig/blastdb/*") if not (d / f"{d.name}_D.ndb").exists()] == []
 

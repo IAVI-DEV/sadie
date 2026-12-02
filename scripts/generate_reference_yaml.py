@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate reference.yml file for SADIE reference databases.
+Generate reference_auto.yml for SADIE reference databases.
 
 This script queries the Germline Gene Gateway (G3) API to help create
 or update reference.yml files used by the 'sadie make-all' command.
@@ -41,13 +41,13 @@ console = Console()
 
 # G3 API Configuration
 G3_API_BASE = "https://g3.jordanrwillis.com/api/v1"
-DEFAULT_OUTPUT = Path("reference.yml")
+DEFAULT_OUTPUT = Path("reference_auto.yml")
 
 
 def parse_arguments() -> argparse.Namespace:
     """Parse command line arguments."""
     parser = argparse.ArgumentParser(
-        description="Generate reference.yml file for SADIE reference databases",
+        description="Generate reference_auto.yml for SADIE reference databases",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
@@ -612,7 +612,7 @@ def main():
     # Display header
     console.print(Panel.fit(
         "[bold blue]Reference YAML Generation Tool[/bold blue]\n"
-        "Create reference.yml for SADIE databases",
+        "Create reference_auto.yml for SADIE databases",
         border_style="blue"
     ))
 

@@ -151,7 +151,7 @@ class GermlineData:
             By default False.
         providers : List[str], optional
             Ordered list of germline providers to use.
-            Default: ["vdjbase", "ogrdb", "imgt", "custom"]
+            Default: ["ogrdb", "vdjbase", "imgt", "custom"]
             Example: ["imgt"] for IMGT-only
         """
         from sadie.germlines.providers.base import normalize_species

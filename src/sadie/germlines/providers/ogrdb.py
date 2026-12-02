@@ -257,6 +257,11 @@ class OGRDBProvider(GermlineProvider):
             sequence_ungapped = sequence
             # Look up gapped sequence from pre-loaded file
             sequence_gapped = gapped_sequences.get(gene_name)
+            if segment == "V" and sequence_gapped:
+                # OGRDB can pair a genomic sequence with its aligned V region.
+                v_region = sequence_gapped.replace(".", "").replace("-", "")
+                if v_region and v_region in sequence:
+                    sequence_ungapped = v_region
 
         # Fix data discrepancy for human IGHJ6*02 and IGHJ6*03
         # Some sources include 63 bp sequences with an extra 'G' at the end (first

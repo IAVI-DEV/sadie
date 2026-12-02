@@ -24,8 +24,8 @@ class TestPriorityOrder:
     """T058: Test default provider priority order (FR-004)."""
 
     def test_default_priority_order(self):
-        """Verify default priority is vdjbase > ogrdb > imgt > custom."""
-        expected = ["vdjbase", "ogrdb", "imgt", "custom"]
+        """Verify default priority is ogrdb > vdjbase > imgt > custom."""
+        expected = ["ogrdb", "vdjbase", "imgt", "custom"]
         assert (
             GermlineManager.DEFAULT_PROVIDERS == expected
         ), f"Expected priority {expected}, got {GermlineManager.DEFAULT_PROVIDERS}"
@@ -33,13 +33,20 @@ class TestPriorityOrder:
     def test_manager_initializes_with_default_priority(self):
         """Verify manager uses default priority when none specified."""
         manager = GermlineManager()
-        assert manager.provider_names == ["vdjbase", "ogrdb", "imgt", "custom"]
+        assert manager.provider_names == ["ogrdb", "vdjbase", "imgt", "custom"]
 
-    def test_vdjbase_provider_has_highest_priority(self):
-        """Verify VDJbase provider sequences take precedence."""
-        manager = GermlineManager()
-        # First provider in list should be vdjbase
-        assert manager.provider_names[0] == "vdjbase"
+    @pytest.mark.parametrize(
+        "species,chain,name,expected_provider,expected_length",
+        [("human", "H", "IGHV4-4*07", "imgt", 293), ("macaque", "K", "IGKV1-7OW5*04", "vdjbase", 287)],
+    )
+    def test_ogrdb_provider_has_highest_priority(self, species, chain, name, expected_provider, expected_length):
+        genes = GermlineManager().get_genes(species, "V", chain)
+        gene = next(g for g in genes if g.name == name)
+        verified = GermlineManager(providers=[expected_provider]).get_gene_by_name(name, species)
+        assert verified is not None
+        assert gene.sequence == verified.sequence
+        assert gene.source == "ogrdb"
+        assert len(gene.sequence) == expected_length
 
 
 class TestSingleProvider:

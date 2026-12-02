@@ -45,6 +45,12 @@ def _load_collection(source: str) -> List[Dict[str, Any]]:
         return json.load(handle)
 
 
+@lru_cache(maxsize=1)
+def _archived_imgt_genes() -> Dict[Tuple[str, str], Dict[str, Any]]:
+    """Index the bundled IMGT records for old references that name retired alleles."""
+    return {(row["common"], row["gene"]): row for row in _load_collection("imgt")}
+
+
 # BLAST local ID limit (from makeblastdb -parse_seqids)
 _BLAST_MAX_ID_LEN = 50
 
@@ -313,6 +319,10 @@ class Reference:
             germline_gene = manager.get_gene_by_name(gene.gene, gene.species)
 
             if not germline_gene:
+                if gene.source == "imgt":
+                    archived = _archived_imgt_genes().get((gene.species, gene.gene))
+                    if archived is not None:
+                        return archived.copy()
                 raise G3Error(f"Gene {gene.gene} not found in {gene.source} database for species {gene.species}")
 
             # Transform to G3 format
@@ -375,6 +385,8 @@ class Reference:
                 if germline_gene:
                     g3_dict = adapter.to_g3_format(germline_gene)
                     results.append(g3_dict)
+                elif genes.source == "imgt" and (archived := _archived_imgt_genes().get((genes.species, gene_name))):
+                    results.append(archived.copy())
                 else:
                     logger.debug(f"Gene {gene_name} not found in {genes.source} database for {genes.species}")
 
@@ -622,24 +634,9 @@ class References:
             missing_genes = sorted(v_gene_df["gene"].dropna().unique().tolist())
             raise ValueError("Missing IMGT V-region position columns " f"{missing_columns} for genes: {missing_genes}")
 
-        # Skip V genes with missing IMGT position annotations instead of raising
-        missing_positions = v_gene_df[v_gene_df[required_columns].isna().any(axis=1)]
-        if not missing_positions.empty:
-            missing_genes = sorted(missing_positions["gene"].dropna().unique().tolist())
-            logger.warning(
-                f"Skipping {len(missing_genes)} V gene(s) with missing IMGT V-region positions: "
-                f"{missing_genes}. These alleles will be excluded from the BLAST database."
-            )
-            # Remove the genes with missing positions from the database
-            database = database.drop(missing_positions.index)
-            v_gene_df = database.loc[database["gene_segment"] == "V"].copy()
-
-        # If ALL V genes were removed, raise an error
-        if v_gene_df.empty:
-            raise ValueError(
-                "No valid V genes remain after skipping alleles with missing IMGT positions. "
-                "Ensure at least some V gene alleles have complete IMGT-gapped annotations."
-            )
+        # Partial V genes can be searched by sequence even when they lack an NDM row.
+        if v_gene_df.dropna(subset=required_columns).empty:
+            raise ValueError("No V gene has complete IMGT-gapped annotations.")
 
         if database[database.label == "D-REGION"].empty:
             raise ValueError("No D-REGION found in reference object...make sure to add D gene")
