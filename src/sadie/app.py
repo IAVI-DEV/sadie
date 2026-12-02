@@ -386,7 +386,7 @@ def make_igblast_reference(verbose: int, outpath: Path, reference: Path) -> None
 @click.option(
     "--generate-reference",
     is_flag=True,
-    help="Generate reference.yml file interactively or regenerate if missing",
+    help="Generate reference_auto.yml with the default, or update the specified reference",
     default=False,
 )
 @click.option("--skip-blast", is_flag=True, help="Skip BLAST database generation", default=False)
@@ -458,7 +458,16 @@ def make_all(
     Path(outpath).mkdir(parents=True, exist_ok=True)
 
     # Step 1: Generate reference.yml if requested or missing
-    if generate_reference or not Path(reference).exists():
+    default_reference = Path(__file__).parent / "reference/data/reference.yml"
+    if Path(reference).resolve() == default_reference.resolve() and (
+        generate_reference or not default_reference.exists()
+    ):
+        from sadie.reference.generate import generate_reference_yaml
+
+        reference = Path(outpath) / "reference_auto.yml"
+        generate_reference_yaml(output_path=reference)
+        click.echo(f"Generated {reference}")
+    elif generate_reference or not Path(reference).exists():
         click.echo("\n" + "=" * 60)
         click.echo("STEP 1: Generating reference.yml configuration")
         click.echo("=" * 60)
@@ -513,7 +522,6 @@ def make_all(
         click.echo("\n" + "=" * 60)
         click.echo("STEP 3: Regenerating CATNAP references")
         click.echo("=" * 60)
-        from pathlib import Path
 
         script_path = Path(__file__).parent.parent.parent / "scripts" / "regenerate_catnap_references.py"
         if script_path.exists():

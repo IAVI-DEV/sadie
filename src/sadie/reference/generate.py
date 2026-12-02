@@ -17,7 +17,7 @@ Usage
     config = generate_reference_yaml()
 
     # Or write directly to file:
-    generate_reference_yaml(output_path=Path("reference.yml"))
+    generate_reference_yaml(output_path=Path("reference_auto.yml"))
 """
 
 from __future__ import annotations
@@ -225,6 +225,10 @@ def generate_reference_yaml(
             result[ref_name]["vdjbase"] = {}
         result[ref_name]["vdjbase"][species] = alleles
         logger.info(f"Added {len(alleles)} VDJbase alleles for species '{species}' under reference '{ref_name}'")
+
+    for name, sources in result.items():
+        ordered = dict.fromkeys([*GermlineManager.DEFAULT_PROVIDERS, *sources])
+        result[name] = {source: sources[source] for source in ordered if source in sources}
 
     # Write to file if output path provided
     if output_path is not None:

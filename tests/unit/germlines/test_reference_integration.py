@@ -99,12 +99,12 @@ class TestReferenceIntegration:
         ref = Reference(use_germlines=True)
 
         # Add multiple genes
-        genes = ["IGHV1-69*01", "IGHV1-2*02", "IGHJ4*01"]
+        genes = ["IGHV1-69*01", "IGHV1-2*02", "IGHJ4*01", "IGHV4-59*08"]
         ref.add_genes(species="human", source="imgt", genes=genes)
 
         # Verify genes were added
         df = ref.get_dataframe()
-        assert len(df) >= 1, "Should have at least one gene (some may not be found)"
+        assert df["gene"].tolist() == genes
 
         # Verify genes are in dataframe
         added_genes = df["gene"].tolist()

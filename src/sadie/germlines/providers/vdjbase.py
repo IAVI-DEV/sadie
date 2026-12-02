@@ -251,6 +251,8 @@ class VDJbaseProvider(GermlineProvider):
                 metadata[key.strip()] = value.strip()
 
         sequence = str(record.seq).upper()
+        if "N" in sequence or metadata.get("low_confidence", "").lower() == "true":
+            return None
 
         # VDJbase sequences are typically ungapped
         is_gapped = "." in sequence or "-" in sequence
@@ -277,10 +279,6 @@ class VDJbaseProvider(GermlineProvider):
                     logger.debug(f"Auto-gapped {gene_name} using {template_species} templates")
                 else:
                     logger.debug(f"Could not auto-gap {gene_name}, storing ungapped only")
-
-        # Extract novel/confidence flags if present in description
-        is_novel = "novel" in record.description.lower()
-        low_confidence = "low_confidence" in record.description.lower()
 
         # Fix data discrepancy for human IGHJ6*02 and IGHJ6*03
         # Some sources include 63 bp sequences with an extra 'G' at the end (first
