@@ -172,6 +172,9 @@ class Reference:
         """
         self.data: List[Dict[Column, str] | Dict[str, str]] = []
         self.use_germlines = use_germlines
+        # (species, gene_name) → (sequence, source) for genes already added.
+        # Prevents cross-provider name clashes from inserting a duplicate with a different sequence.
+        self._gene_registry: dict[tuple[str, str], tuple[str, str]] = {}
 
         if not use_germlines:
             self.endpoint = endpoint
@@ -383,9 +386,42 @@ class Reference:
             for gene_name in genes.genes:
                 germline_gene = manager.get_gene_by_name(gene_name, genes.species)
                 if germline_gene:
+                    _key = (genes.species, germline_gene.name)
+                    if _key in self._gene_registry:
+                        _existing_seq, _existing_src = self._gene_registry[_key]
+                        if germline_gene.sequence == _existing_seq:
+                            logger.debug(
+                                f"Gene '{germline_gene.name}' from '{genes.source}' has the same "
+                                f"sequence as '{_existing_src}'; skipping duplicate"
+                            )
+                        else:
+                            logger.warning(
+                                f"Gene '{germline_gene.name}' from '{genes.source}' has a different "
+                                f"sequence than '{_existing_src}'; keeping '{_existing_src}'"
+                            )
+                        continue
+                    self._gene_registry[_key] = (germline_gene.sequence, genes.source)
                     g3_dict = adapter.to_g3_format(germline_gene)
                     results.append(g3_dict)
                 elif genes.source == "imgt" and (archived := _archived_imgt_genes().get((genes.species, gene_name))):
+                    _archived_gene = archived["gene"]
+                    _archived_seq = archived.get("sequence", "")
+                    _key = (genes.species, _archived_gene)
+                    if _key in self._gene_registry:
+                        _existing_seq, _existing_src = self._gene_registry[_key]
+                        if _archived_seq == _existing_seq:
+                            logger.debug(
+                                f"Gene '{_archived_gene}' (archived imgt) has the same sequence "
+                                f"as '{_existing_src}'; skipping duplicate"
+                            )
+                        else:
+                            logger.warning(
+                                f"Gene '{_archived_gene}' (archived imgt) has a different sequence "
+                                f"than '{_existing_src}'; keeping '{_existing_src}'"
+                            )
+                        continue
+                    if _archived_seq:
+                        self._gene_registry[_key] = (_archived_seq, "imgt")
                     results.append(archived.copy())
                 else:
                     logger.debug(f"Gene {gene_name} not found in {genes.source} database for {genes.species}")
@@ -578,10 +614,16 @@ class References:
         -------
         Reference - Reference Object
         """
+        from sadie.germlines.manager import GermlineManager
+
         yaml_ref_object = YamlRef(yaml_path)
 
         # the yaml object
         yaml_ref = yaml_ref_object.yaml
+
+        # Process providers highest-priority-first so the registry keeps the best sequence
+        # when the same gene name appears in multiple providers.
+        _priority = GermlineManager.DEFAULT_PROVIDERS  # ["ogrdb", "vdjbase", "imgt", "custom"]
 
         # make emtpy references object
         references_object = References()
@@ -590,8 +632,15 @@ class References:
         for name in yaml_ref:
             reference_object = Reference(use_germlines=use_germlines)
 
-            # iterate where they came from
-            for source in yaml_ref.get(name):
+            # Sort sources by DEFAULT_PROVIDERS priority; unknown sources go last.
+            sources = list(yaml_ref.get(name))
+            sorted_sources = sorted(
+                sources,
+                key=lambda s: _priority.index(s) if s in _priority else len(_priority),
+            )
+
+            # iterate where they came from (highest priority first)
+            for source in sorted_sources:
                 # iterate through species within source
                 for species in yaml_ref.get(name).get(source):
                     logger.info(f"Adding {species} from {source} to {name}")

@@ -107,8 +107,10 @@ class TestPopulateUnchanged:
         assert "--force" in result.output
         assert "--dry-run" in result.output
 
-    def test_populate_does_not_import_reference(self, cli_runner):
+    def test_populate_does_not_import_reference(self, cli_runner, monkeypatch):
         """Test populate path does not import Reference module."""
+        # Prevent Zenodo API call: live logging of the timeout warning closes the CliRunner stream
+        monkeypatch.setattr("sadie.germlines.cli.is_up_to_date", lambda _: False)
         result = cli_runner.invoke(sadie, ["germlines", "populate", "--dry-run"])
         # This should work without Reference module involvement
         assert result.exit_code == 0

@@ -127,6 +127,8 @@ def test_germlines_status_exits_nonzero_on_mismatch_row_without_findings(two_sta
     rows, _ = run_check(two_stage_germlines)
     rows[0]["ok"] = False
     monkeypatch.setattr("sadie.germlines.scripts.validate.check_allele_counts", lambda: (rows, []))
+    # Prevent Zenodo API call: live logging of the timeout warning closes the CliRunner stream
+    monkeypatch.setattr("sadie.germlines.cli.is_up_to_date", lambda _: False)
 
     result = CliRunner().invoke(germlines, ["status"])
 
