@@ -51,8 +51,10 @@ class TestGermlinesPopulateHelp:
 class TestGermlinesPopulateDryRun:
     """Tests for dry-run functionality."""
 
-    def test_populate_dry_run_all(self, cli_runner):
+    def test_populate_dry_run_all(self, cli_runner, monkeypatch):
         """Test dry-run mode shows what would be downloaded."""
+        # Prevent Zenodo API call: live logging of the timeout warning closes the CliRunner stream
+        monkeypatch.setattr("sadie.germlines.cli.is_up_to_date", lambda _: False)
         result = cli_runner.invoke(sadie, ["germlines", "populate", "--dry-run"])
         assert result.exit_code == 0
         assert "DRY RUN" in result.output
