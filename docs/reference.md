@@ -5,6 +5,15 @@ The SADIE reference module abstracts the underlying reference data used by the [
 !!! Abstract "Builtin reference"
 SADIE ships with a reference database that contains the most common species along with functional genes. The average user will not need to use this module as the database is comprehensive. You can see each entry by looking either directly at the paths used `src/sadie/airr/data/` for AIRR and `src/sadie/anarci/data` for the renumbering module. Another convenient way to look at the reference database is to view the [reference.yml](https://github.com/jwillis0720/sadie/blob/master/src/sadie/reference/data/reference.yml). More on how that file is structured will be [provided](#the-reference-yaml).
 
+The repository includes four reference files. The curated `reference.yml` is the default.
+Use `reference_KImice.yml` for knock-in mice or `reference_macaque_human_v2.yml` for the macaque and human panels.
+The earlier generated list is available as `reference_auto.yml`. Regeneration uses the active provider filters.
+
+```bash
+sadie reference make --reference reference_KImice.yml --outpath ki_database
+```
+
+
 ## Germline Gene Gateway
 
 New germline gene segments are being discovered at a rapid pace. To meet the needs of this changing landscape, SADIE gets all of the germline gene info from a programmatic API called the [Germline Gene Gateway](https://g3.jordanrwillis.com/docs/). This API is hosted as a free service. It consists of germline genes from [IMGT](https://www.imgt.org) as well as custom genes that have been annotated and cataloged by programs such as [IGDiscover](http://docs.igdiscover.se/en/stable/). To explore the API, visit the [Germline Gene Gateway](https://g3.jordanrwillis.com/docs/). This RESTful API conforms to the [OpenAPI 3.0](https://swagger.io/specification/) specification.

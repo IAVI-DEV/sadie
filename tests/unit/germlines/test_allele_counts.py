@@ -25,11 +25,11 @@ def two_stage_germlines(tmp_path):
     )
     write_fasta(
         tmp_path / "normalized/fake/ungapped/IGHV.fasta",
-        {"IGHV1-1*01 source=ogrdb": "ACGTACGTAC", "IGHV1-2*01 source=vdjbase": "GGGGCCCCAA"},
+        {"IGHV1-1*01 source=ogrdb": "ACGTACGTAC", "IGHV1-2*01 source=ogrdb": "GGGGCCCCAA"},
     )
     write_fasta(
         tmp_path / "normalized/fake/gapped/IGHV.fasta",
-        {"IGHV1-1*01 source=ogrdb": "ACGT.ACGTAC", "IGHV1-2*01 source=vdjbase": "GGGG.CCCCAA"},
+        {"IGHV1-1*01 source=ogrdb": "ACGT.ACGTAC", "IGHV1-2*01 source=ogrdb": "GGGG.CCCCAA"},
     )
     (tmp_path / "reference.yml").write_text("fake:\n  ogrdb:\n    fake:\n    - IGHV1-1*01\n")
     return tmp_path
@@ -39,12 +39,13 @@ def run_check(germlines_dir: Path):
     return check_allele_counts(germlines_dir, reference_yml=germlines_dir / "reference.yml")
 
 
-def test_check_allele_counts_classifies_name_held_by_higher_provider_as_expected(two_stage_germlines):
+def test_check_allele_counts_flags_ogrdb_name_held_by_lower_provider(two_stage_germlines):
+    path = two_stage_germlines / "normalized/fake/ungapped/IGHV.fasta"
+    path.write_text(path.read_text().replace("IGHV1-2*01 source=ogrdb", "IGHV1-2*01 source=vdjbase"))
     _, findings = run_check(two_stage_germlines)
 
-    expected_names = [f["names"] for f in findings if f["kind"] == "EXPECTED"]
-
-    assert expected_names == [["IGHV1-2*01 (name held by vdjbase)"]]
+    lost = [f["names"] for f in findings if f["kind"] == "UNEXPLAINED"]
+    assert lost == [["IGHV1-2*01 (name held by vdjbase)", "IGHV1-3*01"]]
 
 
 def test_check_allele_counts_flags_lost_allele_as_unexplained(two_stage_germlines):
@@ -64,8 +65,8 @@ def test_check_allele_counts_row_accounts_for_every_source_allele(two_stage_germ
     assert (row["file"], row["src"], row["kept"], row["by_higher"], row["collapsed"], row["norm"]) == (
         "IGHV",
         3,
-        1,
-        1,
+        2,
+        0,
         0,
         2,
     )
@@ -210,7 +211,7 @@ def test_check_allele_counts_expects_no_ndm_row_only_for_partial_v_allele(
     header = f"X1|IGHV1-1*01|Fake|F|V-REGION|1..9|9 nt|1| | | | |9+0=9|{imgt_partial}| |"
     write_fasta(two_stage_germlines / "sources/imgt/fake/IGHV_gapped.fasta", {header: imgt_gapped_v})
     write_fasta(two_stage_germlines / "sources/imgt/fake/IGHV.fasta", {header: imgt_gapped_v.replace(".", "")})
-    gapped = {"IGHV1-1*01 source=ogrdb": gapped_v, "IGHV1-2*01 source=vdjbase": FULL_V}
+    gapped = {"IGHV1-1*01 source=ogrdb": gapped_v, "IGHV1-2*01 source=ogrdb": FULL_V}
     write_fasta(two_stage_germlines / "normalized/fake/gapped/IGHV.fasta", gapped)
     database = {"IGHV1-1*01": database_v, "IGHV1-2*01": FULL_V}
     write_fasta(two_stage_germlines / "igblast/database/fake/fake_V.fasta", database)

@@ -174,7 +174,7 @@ def print_results(results: dict, verbose: bool = False):
 # Every delta is classified EXPECTED (a known rule), UNEXPLAINED (a loss or misroute) or INFO.
 
 CHAINS, SEGMENTS = "HKL", "VDJC"
-PRIORITY = ["vdjbase", "ogrdb", "imgt", "custom"]  # GermlineManager.DEFAULT_PROVIDERS order
+PRIORITY = ["ogrdb", "vdjbase", "imgt", "custom"]  # GermlineManager.DEFAULT_PROVIDERS order
 D_REGION = re.compile(r"IGHD\d")  # providers/imgt.py D filter; IgD constants are IGHD*0x
 # Share of ndm rows whose FWR3 must end on the 2nd-CYS codon. Pseudogenes and truncated alleles miss it:
 # the lowest share shipped on main is mouse 457/554 (82%); shifted region bounds gave 0-72%.

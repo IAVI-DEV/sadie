@@ -27,9 +27,9 @@ class GermlineManager:
     """
     Manages multiple germline databases with priority-based lookup.
 
-    Default priority: vdjbase > ogrdb > imgt > custom
-    - VDJbase: Best for human/macaque (curated, validated alleles from population studies)
-    - OGRDB: Good for mouse (community-curated novel alleles)
+    Default priority: ogrdb > vdjbase > imgt > custom
+    - OGRDB: Community-curated alleles
+    - VDJbase: Population study alleles
     - IMGT: Species diversity (comprehensive reference database)
     - Custom: Fill gaps (internal lab sequences for edge cases)
 
@@ -40,7 +40,7 @@ class GermlineManager:
 
     Examples
     --------
-    >>> # Default priority: vdjbase, ogrdb, imgt, custom
+    >>> # Default priority: ogrdb, vdjbase, imgt, custom
     >>> manager = GermlineManager()
     >>> genes = manager.get_genes("human", "V", "H")
     >>>
@@ -49,12 +49,7 @@ class GermlineManager:
     >>> genes = manager.get_genes("human", "V", "H")
     """
 
-    # Default provider priority order (highest to lowest):
-    # 1. VDJbase: Best for human/macaque - curated, validated alleles from population studies
-    # 2. OGRDB: Good for mouse - community-curated novel alleles
-    # 3. IMGT: Species diversity - comprehensive reference database
-    # 4. Custom: Fill gaps - internal lab sequences for edge cases
-    DEFAULT_PROVIDERS = ["vdjbase", "ogrdb", "imgt", "custom"]
+    DEFAULT_PROVIDERS = ["ogrdb", "vdjbase", "imgt", "custom"]
 
     def __init__(self, providers: Optional[List[str]] = None, data_dir: Optional[Path] = None):
         """
@@ -64,7 +59,7 @@ class GermlineManager:
         ----------
         providers : List[str], optional
             Ordered list of provider names.
-            Default: ["vdjbase", "ogrdb", "imgt", "custom"]
+            Default: ["ogrdb", "vdjbase", "imgt", "custom"]
             First provider has highest priority.
         data_dir : Path, optional
             Base directory for germline data.

@@ -9,7 +9,7 @@ This module replaces G3 API dependency with local, multi-source germline databas
 The germlines module provides:
 
 ✅ **Multiple Data Sources**: IMGT, OGRDB, VDJbase, and custom user sequences
-✅ **Priority-Based Merging**: VDJbase > OGRDB > IMGT > custom (first provider wins)
+✅ **Priority-Based Merging**: OGRDB > VDJbase > IMGT > custom (first provider wins)
 ✅ **Automatic Processing**: Auto-gaps ungapped sequences
 ✅ **IgBLAST Integration**: Builds databases and auxiliary files
 ✅ **Offline Operation**: Works without internet after initial setup
@@ -47,11 +47,10 @@ Fetch & Parse     Merge & Gap       Build DBs
 
 ### Priority System
 
-Default priority order: **vdjbase > ogrdb > imgt > custom**
+Default priority order: **ogrdb > vdjbase > imgt > custom**
 
-This order prioritizes data quality:
-- **VDJbase**: Curated, validated alleles (best for human/macaque)
-- **OGRDB**: Community-curated novel alleles (excellent for mouse)
+- **OGRDB**: Community-curated alleles
+- **VDJbase**: Population study alleles
 - **IMGT**: Comprehensive reference coverage
 - **Custom**: Internal lab sequences to fill gaps
 
@@ -64,7 +63,7 @@ Deduplication rules:
 # Default priority
 from sadie.germlines import get_germline_genes
 genes = get_germline_genes("human", "V", "H")
-# Uses: VDJbase, then OGRDB, then IMGT, then custom
+# Uses: OGRDB, then VDJbase, then IMGT, then custom
 
 # Custom priority
 from sadie.germlines import GermlineManager

@@ -405,13 +405,10 @@ def test_adaptable_correction(fixture_setup: SadieFixture) -> None:
 
     air_api = Airr("human", adaptable=True)
     liable_corrected = air_api.run_dataframe(liable, "sequence_id", "sequence")
-    # With OGRDB database: up to 2 sequences may remain liable due to OGRDB novel
-    # alleles (e.g. IGHV5-51*01_a152g) interfering with CDR3 annotation
-    assert liable_corrected["liable"].sum() <= 2
+    assert not liable_corrected["liable"].any()
 
     liable_mix = air_api.run_fasta(fixture_setup.get_OAS_liable_file())
-    # With OGRDB database: some sequences pick up novel alleles that affect CDR3 annotation
-    assert liable_mix["liable"].value_counts().to_dict() == {True: 29, False: 25}
+    assert liable_mix["liable"].value_counts().to_dict() == {True: 28, False: 26}
 
 
 def test_single_adaptable(fixture_setup: SadieFixture) -> None:

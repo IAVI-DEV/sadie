@@ -218,7 +218,11 @@ def test_make_igblast_reference(fixture_setup: SadieFixture, tmp_path_factory: p
             sys.stdout = stdout_capture
             sys.stderr = stderr_capture
 
-        result = runner.invoke(app.make_igblast_reference, ["--outpath", str(tmpdir)], catch_exceptions=True)
+        # The file inventory covers every species in the generated reference.
+        auto = Path(app.__file__).parent / "reference/data/reference_auto.yml"
+        result = runner.invoke(
+            app.make_igblast_reference, ["--reference", str(auto), "--outpath", str(tmpdir)], catch_exceptions=True
+        )
     finally:
         # Restore original stdout/stderr
         sys.stdout = old_stdout
@@ -292,3 +296,13 @@ def test_make_igblast_reference(fixture_setup: SadieFixture, tmp_path_factory: p
 
     # test internal dat file content
     assert _test_internal_data_file_structure(tmpdir, fixture_setup)
+
+
+def test_make_all_writes_auto_reference_and_preserves_curated_default(tmp_path):
+    curated_path = Path(app.__file__).parent / "reference/data/reference.yml"
+    before = curated_path.read_bytes()
+    result = CliRunner().invoke(app.sadie, ["make-all", "--generate-reference", "--outpath", str(tmp_path)])
+    assert result.exit_code == 0, result.exception
+    assert curated_path.read_bytes() == before
+    assert (tmp_path / "reference_auto.yml").is_file()
+    assert (tmp_path / "Ig/blastdb/human/human_V.nsq").is_file()

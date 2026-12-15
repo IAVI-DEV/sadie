@@ -110,7 +110,7 @@ Use dots (`.`) for IMGT gaps. System will detect and use directly.
 
 **Custom sequences fill gaps from standard databases.**
 
-Default priority order: `vdjbase > ogrdb > imgt > custom`
+Default priority order: `ogrdb > vdjbase > imgt > custom`
 
 Custom sequences are applied LAST, after validated databases. This ensures:
 - **Validated data first**: VDJbase and OGRDB provide curated, community-validated alleles
