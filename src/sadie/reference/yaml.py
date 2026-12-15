@@ -29,7 +29,7 @@ class YamlRef:
             self.yaml = load(ref_handle, Loader=Loader)
         self.yaml_df = self._normalize_and_verify_yaml()
 
-    def get_names(self) -> Set[str]:
+    def get_names(self) -> set[str]:
         """Return a list of all names whcih can be annotated
 
         Example
