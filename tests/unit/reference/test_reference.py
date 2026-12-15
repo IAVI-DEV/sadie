@@ -45,10 +45,12 @@ def test_yaml(tmp_path_factory: pytest.TempPathFactory, fixture_setup: SadieFixt
 
     with pytest.raises(ValueError):
         YamlRef(fixture_setup.get_duplicated_yaml())
-    # Cross-provider duplicates (same gene in both custom and imgt) are now deduplicated
-    # silently via first-come-first-serve instead of raising ValueError
+    # Cross-provider duplicates load without error; self.yaml is NOT modified here.
+    # Sequence-aware deduplication is deferred to Reference.add_genes / References.from_yaml.
     deduped = YamlRef(fixture_setup.get_duplicated_diff_source_yaml())
-    assert deduped.get_names() == {"clk"}  # still loads, just deduped
+    assert deduped.get_names() == {"clk"}
+    # Both provider gene lists must still be intact in self.yaml (no names stripped)
+    assert len(deduped.yaml["clk"]["custom"]["human"]) == len(deduped.yaml["clk"]["imgt"]["human"])
 
 
 def test_generated_reference_is_in_memory_without_output_path(tmp_path, monkeypatch):
@@ -270,3 +272,77 @@ def test_cli(tmp_path_factory: pytest.TempPathFactory):
     # assert we made an imgt and custom directory, but still don't know if anything is in it
     directories_created = glob.glob(str(tmpdir) + "/*")
     assert sorted(directories_created) == sorted([f"{tmpdir}/aux_db", f"{tmpdir}/Ig"])
+
+
+def test_sequence_aware_dedup_prefers_higher_priority_provider(caplog: pytest.LogCaptureFixture) -> None:
+    """Higher-priority provider's sequence is kept when names clash with different sequences.
+
+    IGHA1*01: OGRDB has the full 1211-nt C gene; IMGT has a 306-nt excerpt.
+    Adding OGRDB first, then IMGT, should keep only the OGRDB sequence and
+    emit exactly one WARNING naming both providers.
+    """
+    import logging
+
+    ref = Reference()
+    ref.add_genes("human", "ogrdb", ["IGHA1*01"])
+    assert len(ref.data) == 1
+    ogrdb_seq = ref.data[0]["sequence"]
+
+    with caplog.at_level(logging.WARNING, logger="Reference"):
+        ref.add_genes("human", "imgt", ["IGHA1*01"])
+
+    igha_entries = [d for d in ref.data if d["gene"] == "IGHA1*01"]
+    assert len(igha_entries) == 1, "duplicate entry added despite different sequences"
+    assert igha_entries[0]["sequence"] == ogrdb_seq, "OGRDB sequence should win"
+    warning_records = [r for r in caplog.records if r.levelno == logging.WARNING and "IGHA1*01" in r.message]
+    assert len(warning_records) == 1, f"expected 1 WARNING, got {len(warning_records)}"
+    assert "different sequence" in warning_records[0].message
+
+
+def test_sequence_aware_dedup_absent_from_first_provider(caplog: pytest.LogCaptureFixture) -> None:
+    """A gene absent from the first provider is added from the second without a warning.
+
+    IGHV1-69*i04 is an OGRDB-discovered allele absent from both live IMGT and the
+    archived IMGT G3 collection.  When IMGT is processed first it silently skips the
+    gene.  OGRDB is then processed and the gene is added normally.
+    No WARNING should be logged.
+    """
+    import logging
+
+    _gene = "IGHV1-69*i04"
+    ref = Reference()
+    # IMGT has no record — silent skip, no entry added
+    with caplog.at_level(logging.WARNING, logger="Reference"):
+        ref.add_genes("human", "imgt", [_gene])
+    assert len(ref.data) == 0
+    assert not any(_gene in r.message for r in caplog.records if r.levelno == logging.WARNING)
+
+    caplog.clear()
+    # OGRDB has the gene — should be added without WARNING
+    with caplog.at_level(logging.WARNING, logger="Reference"):
+        ref.add_genes("human", "ogrdb", [_gene])
+    assert len(ref.data) == 1
+    assert ref.data[0]["gene"] == _gene
+    assert not any(_gene in r.message for r in caplog.records if r.levelno == logging.WARNING)
+
+
+def test_sequence_aware_dedup_identical_sequences_no_warning(caplog: pytest.LogCaptureFixture) -> None:
+    """Identical sequence across providers is silently deduplicated — no WARNING.
+
+    IGHV1-2*02 is present in OGRDB, IMGT, and VDJbase with the same 296-nt sequence.
+    Adding it from two providers should produce exactly one entry in ref.data and
+    no WARNING-level log records.
+    """
+    import logging
+
+    ref = Reference()
+    ref.add_genes("human", "ogrdb", ["IGHV1-2*02"])
+    assert len(ref.data) == 1
+
+    with caplog.at_level(logging.WARNING, logger="Reference"):
+        ref.add_genes("human", "imgt", ["IGHV1-2*02"])
+
+    entries = [d for d in ref.data if d["gene"] == "IGHV1-2*02"]
+    assert len(entries) == 1, "duplicate entry added for identical sequences"
+    warning_records = [r for r in caplog.records if r.levelno == logging.WARNING and "IGHV1-2*02" in r.message]
+    assert len(warning_records) == 0, f"unexpected WARNING: {[r.message for r in warning_records]}"
