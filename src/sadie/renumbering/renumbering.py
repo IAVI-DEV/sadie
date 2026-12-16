@@ -242,11 +242,20 @@ class Renumbering:
         allowed_species: list,
             ["human", "mouse", "rat", "rabbit", "macaque", "pig", "alpaca"],
         """
-        _allowed_species = self.get_allowed_species()
-        _diff = list(set(map(lambda x: x.lower(), allowed_species)).difference(_allowed_species))
-        if _diff:
-            raise BadNumberingArgument(_diff, _allowed_species)
-        self._allowed_species = allowed_species
+        from sadie.germlines.registry import SpeciesRegistry
+
+        _all = set(self.get_allowed_species())
+        normalized, bad = [], []
+        for sp in allowed_species:
+            low = sp.lower()
+            canonical = SpeciesRegistry.ALIASES.get(low, low)
+            if low in _all or canonical in _all:
+                normalized.append(canonical)
+            else:
+                bad.append(sp)
+        if bad:
+            raise BadNumberingArgument(bad, self.get_allowed_species())
+        self._allowed_species = normalized
 
     @staticmethod
     def get_allowed_species() -> List[str]:
@@ -255,9 +264,11 @@ class Renumbering:
         Returns
         -------
         List
-            A list of currently implmented allowed species
+            A list of currently implemented allowed species (canonical names and aliases)
         """
-        _allowed_species = [
+        from sadie.germlines.registry import SpeciesRegistry
+
+        known: set = {
             "human",
             "mouse",
             "rat",
@@ -267,8 +278,16 @@ class Renumbering:
             "alpaca",
             "dog",
             "cat",
-        ]
-        return _allowed_species
+            "cynomolgus",
+            "atlantic_salmon",
+            "rainbow_trout",
+            "chicken",
+            "cow",
+            "zebrafish",
+        }
+        known.update(SpeciesRegistry.ALIASES.keys())
+        known.update(SpeciesRegistry.ALIASES.values())
+        return sorted(known)
 
     def _run_numbering_results(self, _summary):
         """

@@ -354,11 +354,12 @@ class TestGappedSequences:
 
         # Builder should be able to get VJ pairs
         # This tests the translation fallback path
-        pairs = builder._get_vj_alignment_pairs("human", "H", "imgt")
+        v_pairs, j_pairs = builder._get_vj_alignment_pairs("human", "H", "imgt")
+        all_pairs = v_pairs + j_pairs
 
-        assert len(pairs) > 0, "Should find VJ alignment pairs for human H"
+        assert len(all_pairs) > 0, "Should find VJ alignment pairs for human H"
 
         # Each pair should have (name, gapped_aa_sequence)
-        for name, seq in pairs[:5]:
+        for name, seq in all_pairs[:5]:
             assert name, "Pair should have gene name"
             assert seq, f"Gene {name} should have gapped AA sequence"

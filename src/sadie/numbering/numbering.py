@@ -425,6 +425,8 @@ class Numbering:
                     continue  # Previously bug.
                 for gene, germline_sequence in all_germlines["V"][chain_type][species].items():
                     seq_ids[(species, gene)] = self.get_identity(state_sequence, germline_sequence)
+            if not seq_ids:
+                return {}  # no germline data for this species; parsed_output uses default
             genes["v_gene"][0] = max(seq_ids, key=lambda x: seq_ids[x])
             genes["v_gene"][1] = seq_ids[genes["v_gene"][0]]
 

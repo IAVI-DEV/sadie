@@ -1031,3 +1031,72 @@ def test_imgt():
 #         f()
 #         profiler.stop()
 #         profiler.print(show_all=True)
+
+
+# ---------------------------------------------------------------------------
+# Issue #78 — exotic species and aliases
+# ---------------------------------------------------------------------------
+
+# Germline sequences from the OGRDB database used in the issue test cases.
+# V-only sequences are used for species whose J genes contain stop codons.
+_CYNO_VHJ = (
+    "QVQLVQSGAEIKQPGASVKLSCKASGYTFTSYYMHWVRQAPGQGLEWIGLISPYNGNKGYAQNFQ"
+    "GRVTITTDTSTSTGYMELSSLRSEDTAVYYCTRAE"
+    "YFEFWGQGALVTVSS"
+)
+_SALMON_VH = (
+    "GQTLTESGPVVKKPGESHKLTCTASGFTFSIYYMAWIRQAPGKGLELVAYIGTSSSPISYSQSVQ"
+    "GRFTISRDDSSSKLYLQMNSLKSEDTAVYYCARE"
+)
+_TROUT_VH = (
+    "GQTLTESGPVVKNPGESHKLTCTGSGFTFSSYEMNWIRQAPGKGLEWIAYSYSTTTYYSQSVQ"
+    "GRFTISRDDSSSKLYLQMNSLRSEDTAVYYCARE"
+)
+_CHICKEN_VH = (
+    "AVTLDESGGGLQTPRGALSLVCKASGFTFSSYGMGWVRQAPGKGLEWVAGIGSSGSGTAYGSAVK"
+    "GRATISRDNGQSTVRLQLNNLRAEDTGTYYCAKAAG"
+)
+
+
+@pytest.mark.parametrize(
+    "alias",
+    ["rhesus_macaque", "rhesus", "cynomolgus_monkey", "salmo_salar", "oncorhynchus_mykiss"],
+)
+def test_species_aliases_accepted(alias):
+    """Criterion #1/#4: SpeciesRegistry alias keys must not raise BadNumberingArgument."""
+    Renumbering(allowed_species=[alias])  # must not raise
+
+
+@pytest.mark.parametrize(
+    "species,seq,check_118",
+    [
+        ("cynomolgus", _CYNO_VHJ, True),
+        ("atlantic_salmon", _SALMON_VH, False),
+        ("rainbow_trout", _TROUT_VH, False),
+        ("chicken", _CHICKEN_VH, False),
+    ],
+)
+def test_exotic_species_imgt_positions(species, seq, check_118):
+    """Criterion #3: exotic species must return C/W/C/W at IMGT 23/41/104/118."""
+    r = Renumbering(allowed_species=[species], assign_germline=False)
+    result = r.run_single("q", seq)
+    assert len(result) >= 1, f"{species}: run_single returned 0 rows"
+    at = result.get_alignment_table()
+    row = at.iloc[0]
+    assert row.get("23") == "C", f"{species}: IMGT 23 is {row.get('23')!r}, expected C"
+    assert row.get("41") == "W", f"{species}: IMGT 41 is {row.get('41')!r}, expected W"
+    assert row.get("104") == "C", f"{species}: IMGT 104 is {row.get('104')!r}, expected C"
+    if check_118:
+        assert row.get("118") == "W", f"{species}: IMGT 118 is {row.get('118')!r}, expected W"
+
+
+@pytest.mark.parametrize("alias", ["rhesus", "macaque"])
+def test_rhesus_macaque_alias_numbers_cyno_sequence(alias):
+    """Criterion #4: rhesus and macaque aliases must number a cynomolgus VH correctly."""
+    r = Renumbering(allowed_species=[alias])
+    result = r.run_single("q", _CYNO_VHJ)
+    assert len(result) >= 1
+    at = result.get_alignment_table()
+    row = at.iloc[0]
+    assert row.get("23") == "C"
+    assert row.get("41") == "W"

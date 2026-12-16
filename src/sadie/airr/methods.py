@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 import math
 import warnings
-from typing import Any, List, Union
+from typing import Any, List, Optional, Union
 
 import numpy as np
 
@@ -287,7 +287,10 @@ def get_igl_nt(row: pd.Series) -> str | float:  # type: ignore
 
 
 def run_mutational_analysis(
-    airrtable: Union[AirrTable, LinkedAirrTable], scheme: str, run_multiproc: bool = True
+    airrtable: Union[AirrTable, LinkedAirrTable],
+    scheme: str,
+    run_multiproc: bool = True,
+    allowed_species: Optional[List[str]] = None,
 ) -> AirrTable | LinkedAirrTable:
     """Run a mutational analysis given a numbering scheme. Returns an AirrTable with added mutational analysis columns
 
@@ -317,8 +320,8 @@ def run_mutational_analysis(
     if isinstance(airrtable, LinkedAirrTable):
         # split table into left and right (heavy and light) tables
         left_table, right_table = airrtable.get_split_table()
-        left_table = run_mutational_analysis(left_table, scheme, run_multiproc)
-        right_table = run_mutational_analysis(right_table, scheme, run_multiproc)
+        left_table = run_mutational_analysis(left_table, scheme, run_multiproc, allowed_species)
+        right_table = run_mutational_analysis(right_table, scheme, run_multiproc, allowed_species)
         key = airrtable.key_column
 
         l_suffix = airrtable.suffixes[0]
@@ -328,7 +331,13 @@ def run_mutational_analysis(
 
     # create Renumbering api
     logger.info("Running Renumbering on germline alignment")
-    renumbering_api = Renumbering(scheme=scheme, allowed_chain=["H", "K", "L"], run_multiproc=run_multiproc)
+    _species = allowed_species if allowed_species is not None else Renumbering.get_allowed_species()
+    renumbering_api = Renumbering(
+        scheme=scheme,
+        allowed_chain=["H", "K", "L"],
+        run_multiproc=run_multiproc,
+        allowed_species=_species,
+    )
     airrtable = pd.DataFrame(airrtable)  # type: ignore[assignment]
     germline_results_renumbering = renumbering_api.run_dataframe(
         airrtable["germline_alignment_aa"].str.replace("-", "").to_frame().join(airrtable[key]),
