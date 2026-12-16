@@ -331,6 +331,7 @@ class OGRDBProvider(GermlineProvider):
         bool
             True if data available
         """
+        species = SpeciesRegistry.normalize(species)
         species_dir = self.data_dir / species
 
         if not species_dir.exists():
@@ -384,6 +385,7 @@ class OGRDBProvider(GermlineProvider):
 
         start_time = time.time()
 
+        species = [SpeciesRegistry.normalize(sp) for sp in species]
         downloader = OGRDBDownloader(output_dir=self.data_dir)
         downloader.download(species)
 

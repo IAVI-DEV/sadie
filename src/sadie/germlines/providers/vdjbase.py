@@ -396,6 +396,7 @@ class VDJbaseProvider(GermlineProvider):
         """
         start_time = time.time()
 
+        species = [self._normalize_species(sp) for sp in species]
         for sp in species:
             logger.info(f"Downloading VDJbase data for {sp}...")
             self._download_species(sp)
