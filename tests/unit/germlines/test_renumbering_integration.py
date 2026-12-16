@@ -64,26 +64,27 @@ class TestRenumberingIntegration:
         """T037: Test HMM caching behavior of LocalHMMBuilder.
 
         Verifies that:
-        - HMMs are cached to disk after first build
-        - Subsequent loads are faster (use cached version)
-        - Cache files are created in expected location
+        - HMMs are written to XDG cache dir when built from scratch
+        - Subsequent loads return the cached version
         """
-        # Ensure germlines module is used
         monkeypatch.setenv("SADIE_USE_GERMLINES_MODULE", "true")
+        # Route XDG cache to tmp_path so we start with an empty cache;
+        # also blank out the shipped-dir fallback so a real build is triggered.
+        monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
 
-        # Create LocalHMMBuilder instance
         builder = LocalHMMBuilder()
+        # Remove shipped fallback so get_hmm has to build and cache
+        builder._shipped_dir = tmp_path / "nonexistent"
 
-        # Get HMM (may build or load from cache)
         hmm1 = builder.get_hmm(species="human", chain="H")
         assert hmm1 is not None, "Should return HMM object"
         assert hasattr(hmm1, "name"), "HMM should be valid pyhmmer HMM"
 
-        # Verify cache file was created
+        # Verify cache file was written to XDG dir
         cache_path = builder.hmm_dir / "human_H.hmm"
         assert cache_path.exists(), f"HMM cache file should exist at {cache_path}"
 
-        # Load HMM again (should use cache)
+        # Load HMM again (should use XDG cache, not rebuild)
         hmm2 = builder.get_hmm(species="human", chain="H")
         assert hmm2 is not None, "Should load HMM from cache"
         assert hmm1.name == hmm2.name, "Cached HMM should match original"
@@ -293,19 +294,17 @@ class TestGappedAAFallbackTranslation:
         monkeypatch.setenv("SADIE_USE_GERMLINES_MODULE", "true")
         builder = LocalHMMBuilder()
 
-        # Get V/J alignment pairs for human heavy chain
-        # This method internally uses the fallback translation
-        pairs = builder._get_vj_alignment_pairs("human", "H", "imgt")
+        # _get_vj_alignment_pairs returns (v_pairs, j_pairs) since the
+        # Stockholm writer needs them separated for correct 128-column alignment
+        v_pairs, j_pairs = builder._get_vj_alignment_pairs("human", "H", "imgt")
 
-        assert len(pairs) > 0, "Should return V/J gene pairs"
+        assert len(v_pairs) > 0, "Should return V gene pairs"
 
-        # Verify pairs contain valid sequences
-        for name, seq in pairs[:5]:  # Check first 5
+        valid_chars = set("ACDEFGHIKLMNPQRSTVWY.-")
+        for name, seq in (v_pairs + j_pairs)[:5]:
             assert name, "Gene name should not be empty"
             assert seq, "Gapped AA sequence should not be empty"
             assert isinstance(seq, str), "Sequence should be string"
-            # Sequence should only contain valid AA characters and gaps
-            valid_chars = set("ACDEFGHIKLMNPQRSTVWY.-")
             assert all(
                 c.upper() in valid_chars for c in seq
             ), f"Sequence should contain only valid AA chars: {seq[:50]}"

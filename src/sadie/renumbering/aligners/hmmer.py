@@ -20,10 +20,17 @@ from sadie.renumbering.clients import G3
 from sadie.renumbering.numbering_translator import NumberingTranslator
 from sadie.typing import Chain, Source, Species
 
-# Species aliases for HMM lookup: maps backward-compat names to canonical HMM filenames
-_HMM_SPECIES_ALIASES: Dict[str, str] = {
-    "rhesus": "macaque",
-}
+
+def _build_hmm_species_aliases() -> Dict[str, str]:
+    try:
+        from sadie.germlines.registry import SpeciesRegistry
+
+        return dict(SpeciesRegistry.ALIASES)
+    except Exception:
+        return {"rhesus": "macaque"}
+
+
+_HMM_SPECIES_ALIASES: Dict[str, str] = _build_hmm_species_aliases()
 
 
 def _use_local_hmm_builder() -> bool:
@@ -483,8 +490,8 @@ class HMMER:
                         "query_seq": ali.target_sequence.upper(),
                         "query_start": ali.target_from - 1,  # target seq starts on pythonic index
                         "query_end": ali.target_to,
-                        "species": _HMM_SPECIES_ALIASES.get(hmm_name.split("_")[0], hmm_name.split("_")[0]),
-                        "chain_type": hmm_name.split("_")[1],
+                        "species": _HMM_SPECIES_ALIASES.get((_sp := hmm_name.rsplit("_", 1)[0]), _sp),
+                        "chain_type": hmm_name.rsplit("_", 1)[1],
                     }
                 )
 
