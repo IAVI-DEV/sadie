@@ -490,9 +490,7 @@ class HMMER:
                         "query_seq": ali.target_sequence.upper(),
                         "query_start": ali.target_from - 1,  # target seq starts on pythonic index
                         "query_end": ali.target_to,
-                        "species": _HMM_SPECIES_ALIASES.get(
-                            (_sp := hmm_name.rsplit("_", 1)[0]), _sp
-                        ),
+                        "species": _HMM_SPECIES_ALIASES.get((_sp := hmm_name.rsplit("_", 1)[0]), _sp),
                         "chain_type": hmm_name.rsplit("_", 1)[1],
                     }
                 )

@@ -240,9 +240,7 @@ class LocalHMMBuilder:
                     # Skip V genes without the conserved Cys at IMGT position 23 (index 22).
                     # Pseudogenes and sequences with non-canonical deletions corrupt the HMM.
                     if len(aa_gapped) > 22 and aa_gapped[22] != "C":
-                        logger.debug(
-                            f"Skipping {gene.name}: IMGT pos 23 is {aa_gapped[22]!r} (expected C)"
-                        )
+                        logger.debug(f"Skipping {gene.name}: IMGT pos 23 is {aa_gapped[22]!r} (expected C)")
                         continue
 
                     # Fix non-standard CDR1 gap placement.  OGRDB sometimes places a leading
