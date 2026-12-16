@@ -331,12 +331,11 @@ def run_mutational_analysis(
 
     # create Renumbering api
     logger.info("Running Renumbering on germline alignment")
-    _species = allowed_species if allowed_species is not None else Renumbering.get_allowed_species()
     renumbering_api = Renumbering(
         scheme=scheme,
         allowed_chain=["H", "K", "L"],
         run_multiproc=run_multiproc,
-        allowed_species=_species,
+        **({"allowed_species": allowed_species} if allowed_species is not None else {}),
     )
     airrtable = pd.DataFrame(airrtable)  # type: ignore[assignment]
     germline_results_renumbering = renumbering_api.run_dataframe(
