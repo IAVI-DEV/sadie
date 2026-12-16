@@ -364,6 +364,7 @@ class IMGTProvider(GermlineProvider):
         bool
             True if data available
         """
+        species = SpeciesRegistry.normalize(species)
         species_dir = self.data_dir / species
 
         if not species_dir.exists():
@@ -417,6 +418,7 @@ class IMGTProvider(GermlineProvider):
         if not species:
             species = list(SPECIES_MAP.keys())
 
+        species = [SpeciesRegistry.normalize(sp) for sp in species]
         logger.info(f"Downloading IMGT data for {len(species)} species...")
 
         results = downloader.download(species, force=force)
